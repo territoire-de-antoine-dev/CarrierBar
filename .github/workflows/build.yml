@@ -10,16 +10,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # Fetch the branch history instead of asking GitHub's upload-pack for
-      # the event SHA directly. The current repository refs are not being
-      # served correctly for the depth-1 SHA fetch used by checkout's default.
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
-          fetch-depth: 0
+      # Avoid Git's SHA-1/SHA-256 object-format negotiation failure on this repo.
+      # Download the source snapshot directly from GitHub's codeload service.
+      - name: Download repository source
+        run: |
+          curl --fail --location --retry 3 \
+            https://codeload.github.com/territoire-de-antoine-dev/CarrierBar/zip/refs/heads/main \
+            --output source.zip
+          unzip -q source.zip
 
       - name: Extract Android project
+        working-directory: CarrierBar-main
         run: unzip -q CarrierBar.zip
 
       - name: Set up Java
@@ -34,12 +35,12 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build debug APK
-        working-directory: CarrierBar
+        working-directory: CarrierBar-main/CarrierBar
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CarrierBar-debug-apk
-          path: CarrierBar/app/build/outputs/apk/debug/*.apk
+          path: CarrierBar-main/CarrierBar/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
